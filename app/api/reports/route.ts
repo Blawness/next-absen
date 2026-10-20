@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma"
 import { maybeSweepAutoCheckout } from "@/lib/auto-checkout"
 import { averageWorkHoursPerDay, countReportBusinessDays } from "@/lib/business-days"
 import { buildUserAttendanceStats } from "@/lib/attendance-stats"
+import { isSelfScopedRole } from "@/lib/permissions"
 import { UserRole, AttendanceStatus, Prisma } from "@prisma/client"
 
 interface ReportsQuery {
@@ -46,8 +47,9 @@ export function buildReportsWhereClause(
     where.status = query.status as AttendanceStatus
   }
 
-  if (session.user.role === UserRole.user) {
-    // Regular users can only see their own data — ignore all userId/department params.
+  if (isSelfScopedRole(session.user.role)) {
+    // Regular users and drivers can only see their own data — ignore all
+    // userId/department params.
     where.userId = session.user.id
     return where
   }
