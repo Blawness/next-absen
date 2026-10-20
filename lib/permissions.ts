@@ -21,13 +21,18 @@ export enum Permission {
 
   // Settings
   SETTINGS_READ = 'settings:read',
-  SETTINGS_UPDATE = 'settings:update'
+  SETTINGS_UPDATE = 'settings:update',
+
+  // Field work — check in from outside the office geofence
+  ABSENSI_BYPASS_GEOFENCE = 'absensi:bypass-geofence'
 }
 
 // Role permissions mapping
 const rolePermissions: Record<UserRole, Permission[]> = {
   superadmin: Object.values(Permission),
-  admin: Object.values(Permission).filter(p => p !== Permission.ABSENSI_MANAGE),
+  admin: Object.values(Permission).filter(
+    p => p !== Permission.ABSENSI_MANAGE && p !== Permission.ABSENSI_BYPASS_GEOFENCE
+  ),
   manager: [
     Permission.USER_READ,
     Permission.ABSENSI_CREATE,
@@ -36,6 +41,14 @@ const rolePermissions: Record<UserRole, Permission[]> = {
     Permission.REPORT_READ,
     Permission.REPORT_EXPORT,
     Permission.SETTINGS_READ
+  ],
+  // Field staff: identical to `user`, plus the geofence exemption. Their read
+  // scope stays their own records only — see isSelfScopedRole below.
+  driver: [
+    Permission.ABSENSI_CREATE,
+    Permission.ABSENSI_READ,
+    Permission.REPORT_READ,
+    Permission.ABSENSI_BYPASS_GEOFENCE
   ],
   user: [
     Permission.ABSENSI_CREATE,
@@ -84,6 +97,7 @@ export function canExportReports(role: UserRole): boolean {
 // This prevents a regular admin from minting superadmins (BUG-007 — privilege escalation).
 const ROLE_RANK: Record<UserRole, number> = {
   [UserRole.user]: 0,
+  [UserRole.driver]: 0,
   [UserRole.manager]: 1,
   [UserRole.admin]: 2,
   [UserRole.superadmin]: 3,
@@ -106,4 +120,16 @@ export function canAssignRole(caller: UserRole, target: UserRole): boolean {
   const callerRank = ROLE_RANK[caller] ?? -1
   const targetRank = ROLE_RANK[target] ?? -1
   return callerRank >= targetRank
+}
+
+/**
+ * Roles whose data scope is their own attendance records only.
+ *
+ * `driver` shares `user`'s scope — it differs solely in being allowed to check
+ * in from outside the office geofence. Call sites that used to test
+ * `role === UserRole.user` must use this instead, otherwise a driver falls
+ * through to the manager/admin branch and reads every employee's records.
+ */
+export function isSelfScopedRole(role: UserRole): boolean {
+  return role === UserRole.user || role === UserRole.driver
 }
