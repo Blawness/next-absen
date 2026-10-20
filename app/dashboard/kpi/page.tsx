@@ -6,6 +6,7 @@ import { KpiFilters } from "./kpi-filters"
 import { KpiCharts } from "./kpi-charts"
 import { KpiResponse } from "../../api/kpi/[period]/types"
 import { UserRole } from "@prisma/client"
+import { isSelfScopedRole } from "@/lib/permissions"
 
 interface SessionUser {
   id: string
@@ -83,7 +84,7 @@ export default function KpiPage() {
       // BUG-FIX C4: backend now ignores userId for non-admin/manager roles,
       // but we still pass the right value for admins/managers so they can
       // drill down. For role=user we deliberately pass session.id here.
-      if (session.role === UserRole.user) {
+      if (isSelfScopedRole(session.role)) {
         params.set("userId", session.id)
       } else if (filters.userId) {
         params.set("userId", filters.userId)
