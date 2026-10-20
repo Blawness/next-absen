@@ -20,7 +20,7 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   const body = await parseBody(request, checkInSchema)
 
   validateLocationData(body)
-  await enforceGeofence(body)
+  await enforceGeofence(body, session.user.role)
 
   const today = new Date()
   const existingAttendance = await getExistingAttendance(session.user.id, today)
