@@ -33,6 +33,16 @@ async function main() {
       phone: '+62-811-0000-0000',
       isActive: true,
     },
+    {
+      email: 'driver@demo.com',
+      password: hashedPassword,
+      name: 'Driver Demo',
+      role: 'driver' as const,
+      department: 'Operations',
+      position: 'Driver',
+      phone: '+62-813-1111-2222',
+      isActive: true,
+    },
   ]
 
   // Create users

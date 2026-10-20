@@ -1,4 +1,4 @@
-import { Permission, hasPermission, isAdmin, isManagerOrAdmin, canAssignRole } from "./permissions"
+import { Permission, hasPermission, isAdmin, isManagerOrAdmin, canAssignRole, isSelfScopedRole } from "./permissions"
 import { UserRole } from "@prisma/client"
 
 describe("hasPermission", () => {
@@ -70,5 +70,51 @@ describe("canAssignRole (BUG-007 — privilege escalation guard)", () => {
   it("user cannot assign anything above user", () => {
     expect(canAssignRole(UserRole.user, UserRole.user)).toBe(true)
     expect(canAssignRole(UserRole.user, UserRole.manager)).toBe(false)
+  })
+})
+
+describe("driver role", () => {
+  it("may check in outside the office geofence", () => {
+    expect(hasPermission(UserRole.driver, Permission.ABSENSI_BYPASS_GEOFENCE)).toBe(true)
+  })
+
+  it("is the only non-superadmin role that may bypass the geofence", () => {
+    expect(hasPermission(UserRole.user, Permission.ABSENSI_BYPASS_GEOFENCE)).toBe(false)
+    expect(hasPermission(UserRole.manager, Permission.ABSENSI_BYPASS_GEOFENCE)).toBe(false)
+    expect(hasPermission(UserRole.admin, Permission.ABSENSI_BYPASS_GEOFENCE)).toBe(false)
+    expect(hasPermission(UserRole.superadmin, Permission.ABSENSI_BYPASS_GEOFENCE)).toBe(true)
+  })
+
+  it("otherwise has exactly the permissions of a regular user", () => {
+    expect(hasPermission(UserRole.driver, Permission.ABSENSI_CREATE)).toBe(true)
+    expect(hasPermission(UserRole.driver, Permission.ABSENSI_READ)).toBe(true)
+    expect(hasPermission(UserRole.driver, Permission.REPORT_READ)).toBe(true)
+    expect(hasPermission(UserRole.driver, Permission.REPORT_EXPORT)).toBe(false)
+    expect(hasPermission(UserRole.driver, Permission.USER_READ)).toBe(false)
+    expect(hasPermission(UserRole.driver, Permission.SETTINGS_READ)).toBe(false)
+    expect(hasPermission(UserRole.driver, Permission.ABSENSI_MANAGE)).toBe(false)
+  })
+
+  it("is not an admin or a manager", () => {
+    expect(isAdmin(UserRole.driver)).toBe(false)
+    expect(isManagerOrAdmin(UserRole.driver)).toBe(false)
+  })
+
+  it("ranks with regular users, so admins may assign it", () => {
+    expect(canAssignRole(UserRole.admin, UserRole.driver)).toBe(true)
+    expect(canAssignRole(UserRole.superadmin, UserRole.driver)).toBe(true)
+  })
+})
+
+describe("isSelfScopedRole", () => {
+  it("returns true for the roles that may only read their own records", () => {
+    expect(isSelfScopedRole(UserRole.user)).toBe(true)
+    expect(isSelfScopedRole(UserRole.driver)).toBe(true)
+  })
+
+  it("returns false for roles with org-wide read access", () => {
+    expect(isSelfScopedRole(UserRole.manager)).toBe(false)
+    expect(isSelfScopedRole(UserRole.admin)).toBe(false)
+    expect(isSelfScopedRole(UserRole.superadmin)).toBe(false)
   })
 })

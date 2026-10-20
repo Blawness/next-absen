@@ -7,6 +7,7 @@ import { format } from "date-fns"
 import { UserRole } from "@prisma/client"
 import { MESSAGES } from "@/lib/constants"
 import { getPresetRange, PeriodPreset } from "@/lib/report-view"
+import { isSelfScopedRole } from "@/lib/permissions"
 import {
   ReportRecord,
   ReportSummary,
@@ -119,7 +120,7 @@ export const useReports = () => {
     // hard-scopes them to their own records, so they get the page too —
     // just without the org-wide filters and export. They cannot read the
     // user/department lists, so skip those rather than fire two 403s.
-    const isRegularUser = session.user.role === UserRole.user
+    const isRegularUser = isSelfScopedRole(session.user.role)
     if (!isRegularUser && !filterOptionsLoadedRef.current) {
       filterOptionsLoadedRef.current = true
       loadFilterOptions()
@@ -215,7 +216,7 @@ export const useReports = () => {
   // Regular users only ever see their own records — hide the org-wide
   // department/employee pickers and the per-employee card for them.
   const canFilterOthers = useMemo(() =>
-    !!session && session.user.role !== UserRole.user,
+    !!session && !isSelfScopedRole(session.user.role),
     [session]
   )
 

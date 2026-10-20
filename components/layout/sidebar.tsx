@@ -172,19 +172,19 @@ const navigationItems: Array<{
       href: "/dashboard",
       label: NAVIGATION.DASHBOARD,
       icon: LayoutDashboard,
-      roles: [UserRole.superadmin, UserRole.admin, UserRole.manager, UserRole.user]
+      roles: [UserRole.superadmin, UserRole.admin, UserRole.manager, UserRole.driver, UserRole.user]
     },
     {
       href: "/dashboard/kpi",
       label: "KPI",
       icon: TrendingUp,
-      roles: [UserRole.superadmin, UserRole.admin, UserRole.manager, UserRole.user]
+      roles: [UserRole.superadmin, UserRole.admin, UserRole.manager, UserRole.driver, UserRole.user]
     },
     {
       href: "/attendance",
       label: NAVIGATION.ATTENDANCE,
       icon: Clock,
-      roles: [UserRole.superadmin, UserRole.admin, UserRole.manager, UserRole.user]
+      roles: [UserRole.superadmin, UserRole.admin, UserRole.manager, UserRole.driver, UserRole.user]
     },
     {
       href: "/reports",
@@ -192,7 +192,7 @@ const navigationItems: Array<{
       icon: FileText,
       // Regular users hold REPORT_READ too; the API scopes them to their own
       // records, so the page is theirs as well (read-only, no export).
-      roles: [UserRole.superadmin, UserRole.admin, UserRole.manager, UserRole.user]
+      roles: [UserRole.superadmin, UserRole.admin, UserRole.manager, UserRole.driver, UserRole.user]
     },
     {
       href: "/users",
@@ -204,7 +204,7 @@ const navigationItems: Array<{
       href: "/profile",
       label: NAVIGATION.PROFILE,
       icon: User,
-      roles: [UserRole.superadmin, UserRole.admin, UserRole.manager, UserRole.user]
+      roles: [UserRole.superadmin, UserRole.admin, UserRole.manager, UserRole.driver, UserRole.user]
     },
     {
       href: "/settings",

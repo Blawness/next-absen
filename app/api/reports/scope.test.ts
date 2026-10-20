@@ -7,14 +7,17 @@ jest.mock("@/lib/prisma", () => ({ prisma: {} }))
 const query = { userId: "someone-else", department: "Legal" }
 
 describe("buildReportsWhereClause", () => {
-  it("pins a regular user to their own records, ignoring the params they pass", () => {
-    const where = buildReportsWhereClause(
-      { user: { id: "self", role: UserRole.user } },
-      query,
-    )
-    expect(where.userId).toBe("self")
-    expect(where.user).toBeUndefined()
-  })
+  it.each([UserRole.user, UserRole.driver])(
+    "pins %s to their own records, ignoring the params they pass",
+    (role) => {
+      const where = buildReportsWhereClause(
+        { user: { id: "self", role } },
+        query,
+      )
+      expect(where.userId).toBe("self")
+      expect(where.user).toBeUndefined()
+    },
+  )
 
   // Managers are org-wide on purpose. They used to be hard-scoped to their own
   // department while the employee picker offered the whole org, so any

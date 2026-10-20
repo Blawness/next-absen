@@ -1,10 +1,11 @@
-import { type AbsensiRecord, Prisma, AttendanceStatus } from "@prisma/client"
+import { type AbsensiRecord, Prisma, AttendanceStatus, UserRole } from "@prisma/client"
 import { validateSession } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { HttpError } from "@/lib/errors"
 import { getOfficeDayBounds } from "@/lib/office-time"
 import { validateGeofence } from "@/lib/geofence"
 import { getBusinessHoursConfig, computeLateStatus } from "@/lib/business-hours"
+import { hasPermission, Permission } from "@/lib/permissions"
 
 export { HttpError }
 
@@ -141,8 +142,15 @@ export async function createOrUpdateAttendance(
 /**
  * Verify the user's location is inside the configured office geofence.
  * Throws 403 if outside. Returns silently when geofence isn't configured.
+ *
+ * Roles holding ABSENSI_BYPASS_GEOFENCE (driver) work in the field and are
+ * exempt. The early return happens before validateGeofence so they also skip
+ * its 500 when requireLocation is on but no office coordinates are set. Their
+ * coordinates and address are still recorded on the attendance row.
  */
-export async function enforceGeofence(checkInData: CheckInData) {
+export async function enforceGeofence(checkInData: CheckInData, userRole: UserRole) {
+  if (hasPermission(userRole, Permission.ABSENSI_BYPASS_GEOFENCE)) return
+
   const result = await validateGeofence({
     latitude: checkInData.latitude,
     longitude: checkInData.longitude,

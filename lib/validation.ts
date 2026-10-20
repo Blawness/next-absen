@@ -64,7 +64,7 @@ export const userCreateSchema = z.object({
   name: z.string().min(1, "Name is required"),
   email: z.string().email("Invalid email format"),
   password: z.string().min(6, "Password must be at least 6 characters"),
-  role: z.enum(["superadmin", "admin", "manager", "user"]).default("user"),
+  role: z.enum(["superadmin", "admin", "manager", "driver", "user"]).default("user"),
   department: z.string().optional(),
   position: z.string().optional(),
   phone: z.string().optional(),
@@ -73,7 +73,7 @@ export const userCreateSchema = z.object({
 export const userUpdateSchema = z.object({
   name: z.string().min(1),
   email: z.string().email("Invalid email format"),
-  role: z.enum(["superadmin", "admin", "manager", "user"]),
+  role: z.enum(["superadmin", "admin", "manager", "driver", "user"]),
   // Password changes go through /api/users/[id]/reset-password, NOT here.
   // Allowing it on the generic update endpoint bypassed the dedicated
   // RESET_PASSWORD audit log action.

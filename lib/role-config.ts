@@ -36,6 +36,12 @@ export const roleConfig: Record<
     ring: "ring-2 ring-amber-500/40",
     fallback: "bg-amber-500/20 text-amber-300",
   },
+  driver: {
+    label: "Driver",
+    className: "bg-sky-500/15 text-sky-300 border border-sky-500/30",
+    ring: "ring-2 ring-sky-500/40",
+    fallback: "bg-sky-500/20 text-sky-300",
+  },
   user: {
     label: "Pengguna",
     className: "bg-white/8 text-white/65 border border-white/15",
@@ -52,6 +58,7 @@ export function getRoleConfig(role: string) {
 /** All role options in display order */
 export const ROLE_OPTIONS = [
   { value: "user", label: roleConfig.user.label },
+  { value: "driver", label: roleConfig.driver.label },
   { value: "manager", label: roleConfig.manager.label },
   { value: "admin", label: roleConfig.admin.label },
   { value: "superadmin", label: roleConfig.superadmin.label },
