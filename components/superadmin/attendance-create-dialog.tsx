@@ -46,6 +46,9 @@ export function AttendanceCreateDialog({ open, onClose, onSaved }: Props) {
   const [checkInTime, setCheckInTime] = useState("")
   const [checkOutTime, setCheckOutTime] = useState("")
   const [status, setStatus] = useState<AttendanceStatus>("present")
+  // Mirror the edit dialog: leave `status` out of the payload unless the
+  // admin picked one, so the server derives present/late from the check-in.
+  const [statusTouched, setStatusTouched] = useState(false)
   const [notes, setNotes] = useState("")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
@@ -73,6 +76,7 @@ export function AttendanceCreateDialog({ open, onClose, onSaved }: Props) {
     setCheckInTime("")
     setCheckOutTime("")
     setStatus("present")
+    setStatusTouched(false)
     setNotes("")
     setSelectedUserId("")
     setError("")
@@ -122,7 +126,9 @@ export function AttendanceCreateDialog({ open, onClose, onSaved }: Props) {
           date,
           checkInTime: checkInISO,
           checkOutTime: checkOutISO,
-          status,
+          // No check-in means there is no lateness to derive, so the picked
+          // status has to travel; with a check-in the server derives it.
+          status: statusTouched || !checkInISO ? status : undefined,
           notes: notes || undefined,
         }),
       })
@@ -208,10 +214,18 @@ export function AttendanceCreateDialog({ open, onClose, onSaved }: Props) {
               </FormField>
             </div>
 
-            <FormField label="Status" htmlFor="status" required>
+            <FormField
+              label="Status"
+              htmlFor="status"
+              required
+              hint="Jika tidak diubah dan jam check-in diisi, Hadir/Terlambat mengikuti jam check-in."
+            >
               <Select
                 value={status}
-                onValueChange={(v) => setStatus(v as AttendanceStatus)}
+                onValueChange={(v) => {
+                  setStatus(v as AttendanceStatus)
+                  setStatusTouched(true)
+                }}
               >
                 <SelectTrigger id="status" variant="glass">
                   <SelectValue />

@@ -78,6 +78,32 @@ describe("createAttendance", () => {
     ).rejects.toThrow("checkOutTime must be after checkInTime")
     expect(mockedCreate).not.toHaveBeenCalled()
   })
+
+  it("derives late minutes and status from the check-in time", async () => {
+    // 09:30 against the 08:00 start: 90 minutes late.
+    await createAttendance({
+      userId: "user-1",
+      date: "2025-01-15",
+      checkInTime: "2025-01-15T09:30:00+07:00",
+    })
+
+    const { data } = mockedCreate.mock.calls[0][0]
+    expect(data.lateMinutes).toBe(90)
+    expect(data.status).toBe("late")
+  })
+
+  it("keeps an explicit status but still records the lateness", async () => {
+    await createAttendance({
+      userId: "user-1",
+      date: "2025-01-15",
+      checkInTime: "2025-01-15T09:30:00+07:00",
+      status: "half_day",
+    })
+
+    const { data } = mockedCreate.mock.calls[0][0]
+    expect(data.status).toBe("half_day")
+    expect(data.lateMinutes).toBe(90)
+  })
 })
 
 describe("updateAttendance", () => {
@@ -86,6 +112,7 @@ describe("updateAttendance", () => {
     id: "rec-1",
     userId: "user-1",
     user: { id: "user-1", name: "Budi" },
+    status: "present",
     checkInTime: new Date("2025-01-15T08:00:00+07:00"),
     checkOutTime: new Date("2025-01-15T16:00:00+07:00"),
   }
@@ -120,5 +147,47 @@ describe("updateAttendance", () => {
     const { data } = mockedUpdate.mock.calls[0][0]
     expect(data).not.toHaveProperty("workHours")
     expect(data).not.toHaveProperty("overtimeHours")
+  })
+
+  it("recomputes late minutes and status when the check-in moves", async () => {
+    // 09:30 against the 08:00 start: 90 minutes late.
+    await updateAttendance({ id: "rec-1", checkInTime: "2025-01-15T09:30:00+07:00" })
+
+    const { data } = mockedUpdate.mock.calls[0][0]
+    expect(data.lateMinutes).toBe(90)
+    expect(data.status).toBe("late")
+  })
+
+  it("clears the lateness when the check-in moves back before the deadline", async () => {
+    ;(prisma.absensiRecord.findUnique as jest.Mock).mockResolvedValue({
+      ...existing,
+      status: "late",
+      checkInTime: new Date("2025-01-15T09:30:00+07:00"),
+    })
+    await updateAttendance({ id: "rec-1", checkInTime: "2025-01-15T08:10:00+07:00" })
+
+    const { data } = mockedUpdate.mock.calls[0][0]
+    expect(data.lateMinutes).toBe(0)
+    expect(data.status).toBe("present")
+  })
+
+  it("keeps an explicit status while still recomputing the lateness", async () => {
+    await updateAttendance({
+      id: "rec-1",
+      checkInTime: "2025-01-15T09:30:00+07:00",
+      status: "half_day",
+    })
+
+    const { data } = mockedUpdate.mock.calls[0][0]
+    expect(data.status).toBe("half_day")
+    expect(data.lateMinutes).toBe(90)
+  })
+
+  it("drops a derived present/late status once the check-in is cleared", async () => {
+    await updateAttendance({ id: "rec-1", checkInTime: null })
+
+    const { data } = mockedUpdate.mock.calls[0][0]
+    expect(data.lateMinutes).toBe(0)
+    expect(data.status).toBe("absent")
   })
 })

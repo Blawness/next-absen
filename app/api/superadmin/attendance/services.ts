@@ -1,11 +1,11 @@
-import { Prisma } from "@prisma/client"
+import { AttendanceStatus, Prisma } from "@prisma/client"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import { HttpError } from "@/lib/errors"
 import { hasPermission, Permission } from "@/lib/permissions"
 import { maybeSweepAutoCheckout } from "@/lib/auto-checkout"
-import { computeOvertimeHours, getBusinessHoursConfig } from "@/lib/business-hours"
+import { computeLateStatus, computeOvertimeHours, getBusinessHoursConfig } from "@/lib/business-hours"
 
 async function checkPermission() {
   const session = await getServerSession(authOptions)
@@ -36,6 +36,25 @@ async function computeShiftHours(
     workHours: Math.round(workedHours * 100) / 100, // DECIMAL(4,2)
     overtimeHours: computeOvertimeHours(checkInTime, checkOutTime, await getBusinessHoursConfig()),
   }
+}
+
+/**
+ * Lateness for a manually entered shift. Every other write path (check-in,
+ * auto check-in, external API) derives the status from the check-in time, so
+ * a record edited from the superadmin panel must follow the same rule —
+ * otherwise the stored late minutes / status stay frozen at whatever the
+ * original check-in produced.
+ *
+ * `status` is null when there is no check-in to measure against; the caller
+ * then keeps its own status (e.g. `absent`, `half_day`).
+ */
+async function deriveLateStatus(
+  checkInTime: Date | null,
+): Promise<{ lateMinutes: number; status: AttendanceStatus | null }> {
+  if (!checkInTime) {
+    return { lateMinutes: 0, status: null }
+  }
+  return computeLateStatus(checkInTime, await getBusinessHoursConfig())
 }
 
 async function logManageActivity(
@@ -157,6 +176,7 @@ export async function createAttendance(data: CreateAttendanceData) {
   }
 
   const { workHours, overtimeHours } = await computeShiftHours(checkInTime, checkOutTime)
+  const late = await deriveLateStatus(checkInTime)
 
   try {
     const record = await prisma.absensiRecord.create({
@@ -167,7 +187,10 @@ export async function createAttendance(data: CreateAttendanceData) {
         checkOutTime,
         workHours,
         overtimeHours,
-        status: (data.status as any) ?? "absent",
+        lateMinutes: late.lateMinutes,
+        // An explicit status (e.g. `half_day`) wins; otherwise the lateness
+        // is derived from the check-in like every other write path.
+        status: (data.status as AttendanceStatus) ?? late.status ?? AttendanceStatus.absent,
         notes: data.notes ?? null,
       },
       include: {
@@ -245,6 +268,26 @@ export async function updateAttendance(data: UpdateAttendanceData) {
   if ("checkInTime" in updateData || "checkOutTime" in updateData) {
     // Clearing either time empties work hours and zeroes overtime.
     Object.assign(updateData, await computeShiftHours(finalCheckIn, finalCheckOut))
+  }
+
+  // Lateness follows the check-in time: recompute it whenever the check-in
+  // moves, so an edited record can no longer keep the late minutes and
+  // `late`/`present` status captured at the original check-in. An explicit
+  // status from the caller (e.g. `half_day`) still wins.
+  if ("checkInTime" in updateData) {
+    const late = await deriveLateStatus(finalCheckIn)
+    updateData.lateMinutes = late.lateMinutes
+    if (data.status === undefined) {
+      if (late.status !== null) {
+        updateData.status = late.status
+      } else if (
+        existing.status === AttendanceStatus.present ||
+        existing.status === AttendanceStatus.late
+      ) {
+        // Nothing left that justifies present/late once the check-in is gone.
+        updateData.status = AttendanceStatus.absent
+      }
+    }
   }
 
   const record = await prisma.absensiRecord.update({

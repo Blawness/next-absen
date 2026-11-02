@@ -65,6 +65,10 @@ export function AttendanceEditDialog({
   const [checkInTime, setCheckInTime] = useState("")
   const [checkOutTime, setCheckOutTime] = useState("")
   const [status, setStatus] = useState<AttendanceStatus>("present")
+  // Only send `status` when the admin actually changed the dropdown. Left
+  // untouched, the server derives present/late from the check-in time
+  // instead of re-saving a stale value.
+  const [statusTouched, setStatusTouched] = useState(false)
   const [notes, setNotes] = useState("")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
@@ -76,6 +80,7 @@ export function AttendanceEditDialog({
       setCheckInTime(toTimeString(record.checkInTime))
       setCheckOutTime(toTimeString(record.checkOutTime))
       setStatus(record.status)
+      setStatusTouched(false)
       setNotes(record.notes ?? "")
       setError("")
     }
@@ -109,7 +114,7 @@ export function AttendanceEditDialog({
           id: record.id,
           checkInTime: checkInISO,
           checkOutTime: checkOutISO,
-          status,
+          status: statusTouched ? status : undefined,
           notes: notes || null,
         }),
       })
@@ -180,10 +185,18 @@ export function AttendanceEditDialog({
               </FormField>
             </div>
 
-            <FormField label="Status" htmlFor="edit-status" required>
+            <FormField
+              label="Status"
+              htmlFor="edit-status"
+              required
+              hint="Jika tidak diubah, Hadir/Terlambat mengikuti jam check-in."
+            >
               <Select
                 value={status}
-                onValueChange={(v) => setStatus(v as AttendanceStatus)}
+                onValueChange={(v) => {
+                  setStatus(v as AttendanceStatus)
+                  setStatusTouched(true)
+                }}
               >
                 <SelectTrigger id="edit-status" variant="glass">
                   <SelectValue />
