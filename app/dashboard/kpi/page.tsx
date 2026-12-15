@@ -156,7 +156,7 @@ export default function KpiPage() {
       </div>
 
       <div className="flex items-center justify-between relative z-10">
-        <h1 className="text-2xl font-semibold tracking-tight">KPI Dashboard</h1>
+        <h1 className="pl-12 lg:pl-0 text-2xl font-semibold tracking-tight">KPI Dashboard</h1>
         <div className="text-xs text-muted-foreground">
           Role: {session.role} {session.department && `(${session.department})`}
         </div>

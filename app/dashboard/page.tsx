@@ -10,7 +10,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Map } from "@/components/ui/map"
 import { DashboardSkeleton } from "@/components/ui/data-table/data-table-skeleton"
 import { Clock, MapPin, Calendar, TrendingUp, Loader2, CheckCircle, RefreshCw, AlertTriangle } from "lucide-react"
-import { STATUS_LABELS, TIME_LABELS, MESSAGES, NAVIGATION } from "@/lib/constants"
+import { TIME_LABELS, MESSAGES, NAVIGATION } from "@/lib/constants"
+import { STATUS_STYLE } from "@/app/reports/components/status-style"
 import { AttendanceStatus } from "@prisma/client"
 import { getCurrentPosition } from "@/lib/location"
 import { computeWeekStats, type WeekStats } from "@/lib/week-stats"
@@ -320,103 +321,6 @@ export default function DashboardPage() {
         </Alert>
       )}
 
-      {/* Today's Status */}
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-        <div className="animate-fade-up anim-delay-100">
-          <Card variant="glass" className="h-full">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-              <CardTitle className="text-sm font-medium text-white">
-                Status Hari Ini
-              </CardTitle>
-              <Clock className="h-5 w-5 text-white/70" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-white mb-2">
-                {todayAttendance ? (
-                  <Badge
-                    variant={todayAttendance.status === AttendanceStatus.present ? "default" :
-                      todayAttendance.status === AttendanceStatus.late ? "destructive" : "secondary"}
-                    className="text-sm"
-                  >
-                    {STATUS_LABELS[todayAttendance.status]}
-                  </Badge>
-                ) : (
-                  <Badge variant="secondary" className="text-sm">Belum ada data</Badge>
-                )}
-              </div>
-              <p className="text-xs text-white/60">
-                {todayAttendance?.checkInTime && `Check-in: ${format(todayAttendance.checkInTime, 'HH:mm')}`}
-                {todayAttendance?.lateMinutes != null && todayAttendance.lateMinutes > 0 &&
-                  ` (terlambat ${todayAttendance.lateMinutes}m)`}
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-
-        <div className="animate-fade-up anim-delay-200">
-          <Card variant="glass" className="h-full">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-              <CardTitle className="text-sm font-medium text-white">
-                {TIME_LABELS.WORK_HOURS} Hari Ini
-              </CardTitle>
-              <TrendingUp className="h-5 w-5 text-white/70" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-white mb-2">
-                {todayAttendance?.workHours ? `${todayAttendance.workHours.toFixed(1)}j` : "0j"}
-              </div>
-              <p className="text-xs text-white/60">
-                {isCheckedOut ? "Sudah check-out" : "Belum check-out"}
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-
-        <div className="animate-fade-up anim-delay-300">
-          <Card variant="glass" className="h-full">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-              <CardTitle className="text-sm font-medium text-white">
-                {TIME_LABELS.THIS_WEEK}
-              </CardTitle>
-              <Calendar className="h-5 w-5 text-white/70" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-white mb-2">
-                {/* BUG-FIX C1: real count instead of "-/5" */}
-                {weekStats
-                  ? `${weekStats.daysAttended}/${weekStats.businessDays}`
-                  : "…"}
-              </div>
-              <p className="text-xs text-white/60">
-                Hari kerja minggu ini
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-
-        <div className="animate-fade-up anim-delay-400">
-          <Card variant="glass" className="h-full">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-              <CardTitle className="text-sm font-medium text-white">
-                Rata-rata {TIME_LABELS.WORK_HOURS}
-              </CardTitle>
-              <MapPin className="h-5 w-5 text-white/70" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-white mb-2">
-                {/* BUG-FIX C1: real avg instead of "-j" */}
-                {weekStats && weekStats.avgWorkHours > 0
-                  ? `${weekStats.avgWorkHours.toFixed(1)}j`
-                  : "…"}
-              </div>
-              <p className="text-xs text-white/60">
-                Per hari kerja minggu ini
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-
       {/* Quick Actions */}
       <div className="grid gap-6 md:grid-cols-2">
         <div className="animate-slide-left anim-delay-500">
@@ -432,7 +336,7 @@ export default function DashboardPage() {
                 <Button
                   variant="glass"
                   size="lg"
-                  className="h-24 flex-col space-y-2"
+                  className="h-24 flex-col space-y-2 px-2"
                   onClick={handleCheckIn}
                   disabled={!canCheckIn || isCheckingIn}
                 >
@@ -444,7 +348,7 @@ export default function DashboardPage() {
                   <span className="text-sm opacity-80">
                     {todayAttendance?.checkInTime ?
                       format(todayAttendance.checkInTime, "HH:mm") :
-                      "Klik untuk absen masuk"
+                      "Absen masuk"
                     }
                   </span>
                 </Button>
@@ -452,7 +356,7 @@ export default function DashboardPage() {
                 <Button
                   variant="glassOutline"
                   size="lg"
-                  className="h-24 flex-col space-y-2"
+                  className="h-24 flex-col space-y-2 px-2"
                   onClick={handleCheckOut}
                   disabled={!canCheckOut || isCheckingOut}
                 >
@@ -464,7 +368,7 @@ export default function DashboardPage() {
                   <span className="text-sm opacity-80">
                     {todayAttendance?.checkOutTime ?
                       format(todayAttendance.checkOutTime, "HH:mm") :
-                      "Klik untuk absen pulang"
+                      "Absen pulang"
                     }
                   </span>
                 </Button>
@@ -555,6 +459,99 @@ export default function DashboardPage() {
                   </div>
                 </div>
               )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Today's Status */}
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+        <div className="animate-fade-up anim-delay-100">
+          <Card variant="glass" className="h-full">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+              <CardTitle className="text-sm font-medium text-white">
+                Status Hari Ini
+              </CardTitle>
+              <Clock className="h-5 w-5 text-white/70" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold text-white mb-2">
+                {todayAttendance ? (
+                  <Badge variant="outline" className={`text-sm ${STATUS_STYLE[todayAttendance.status].badge}`}>
+                    {STATUS_STYLE[todayAttendance.status].label}
+                  </Badge>
+                ) : (
+                  <Badge variant="secondary" className="text-sm">Belum ada data</Badge>
+                )}
+              </div>
+              <p className="text-xs text-white/60">
+                {todayAttendance?.checkInTime && `Check-in: ${format(todayAttendance.checkInTime, 'HH:mm')}`}
+                {todayAttendance?.lateMinutes != null && todayAttendance.lateMinutes > 0 &&
+                  ` (terlambat ${todayAttendance.lateMinutes}m)`}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="animate-fade-up anim-delay-200">
+          <Card variant="glass" className="h-full">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+              <CardTitle className="text-sm font-medium text-white">
+                {TIME_LABELS.WORK_HOURS} Hari Ini
+              </CardTitle>
+              <TrendingUp className="h-5 w-5 text-white/70" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold text-white mb-2">
+                {todayAttendance?.workHours ? `${todayAttendance.workHours.toFixed(1)}j` : "0j"}
+              </div>
+              <p className="text-xs text-white/60">
+                {isCheckedOut ? "Sudah check-out" : "Belum check-out"}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="animate-fade-up anim-delay-300">
+          <Card variant="glass" className="h-full">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+              <CardTitle className="text-sm font-medium text-white">
+                {TIME_LABELS.THIS_WEEK}
+              </CardTitle>
+              <Calendar className="h-5 w-5 text-white/70" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold text-white mb-2">
+                {/* BUG-FIX C1: real count instead of "-/5" */}
+                {weekStats
+                  ? `${weekStats.daysAttended}/${weekStats.businessDays}`
+                  : "…"}
+              </div>
+              <p className="text-xs text-white/60">
+                Hari kerja minggu ini
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="animate-fade-up anim-delay-400">
+          <Card variant="glass" className="h-full">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+              <CardTitle className="text-sm font-medium text-white">
+                Rata-rata {TIME_LABELS.WORK_HOURS}
+              </CardTitle>
+              <MapPin className="h-5 w-5 text-white/70" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold text-white mb-2">
+                {/* BUG-FIX C1: real avg instead of "-j" */}
+                {weekStats && weekStats.avgWorkHours > 0
+                  ? `${weekStats.avgWorkHours.toFixed(1)}j`
+                  : "…"}
+              </div>
+              <p className="text-xs text-white/60">
+                Per hari kerja minggu ini
+              </p>
             </CardContent>
           </Card>
         </div>

@@ -63,8 +63,7 @@ export default function LeafletMap({
     } else {
       const marker = L.marker([latitude, longitude])
         .addTo(map)
-        .bindPopup(`Lokasi Anda: ${address || `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`}`)
-        .openPopup()
+        .bindPopup(`Lokasi Anda: ${address || `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`}`, { maxWidth: 220 })
 
       markerRef.current = marker
     }

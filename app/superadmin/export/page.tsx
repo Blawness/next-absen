@@ -82,7 +82,7 @@ export default function SuperadminExportPage() {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1">
+      <div className="space-y-1 pl-12 lg:pl-0">
         <h1 className="text-3xl font-bold glass-title">{NAVIGATION.EXPORT_DATA}</h1>
         <p className="text-white/70">
           Download seluruh data sistem untuk migrasi ke database baru

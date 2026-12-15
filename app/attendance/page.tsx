@@ -14,7 +14,8 @@ import {
   Loader2,
   History
 } from "lucide-react"
-import { STATUS_LABELS, TIME_LABELS, MESSAGES, NAVIGATION } from "@/lib/constants"
+import { TIME_LABELS, MESSAGES, NAVIGATION } from "@/lib/constants"
+import { STATUS_STYLE } from "@/app/reports/components/status-style"
 import { AttendanceStatus } from "@prisma/client"
 import { getCurrentPosition } from "@/lib/location"
 import { format } from "date-fns"
@@ -401,15 +402,8 @@ export default function AttendancePage() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="text-center">
                   <p className="text-sm font-medium">Status</p>
-                  <Badge
-                    variant={
-                      todayAttendance.status === AttendanceStatus.present ? "default" :
-                      todayAttendance.status === AttendanceStatus.late ? "destructive" :
-                      "secondary"
-                    }
-                    className="mt-1"
-                  >
-                    {STATUS_LABELS[todayAttendance.status]}
+                  <Badge variant="outline" className={`mt-1 ${STATUS_STYLE[todayAttendance.status].badge}`}>
+                    {STATUS_STYLE[todayAttendance.status].label}
                   </Badge>
                 </div>
 
@@ -527,14 +521,8 @@ export default function AttendancePage() {
                         </div>
                       )}
                     </div>
-                    <Badge
-                      variant={
-                        record.status === AttendanceStatus.present ? "default" :
-                        record.status === AttendanceStatus.late ? "destructive" :
-                        "secondary"
-                      }
-                    >
-                      {STATUS_LABELS[record.status]}
+                    <Badge variant="outline" className={STATUS_STYLE[record.status].badge}>
+                      {STATUS_STYLE[record.status].label}
                     </Badge>
                   </div>
                 ))}

@@ -204,7 +204,7 @@ export default function SuperadminAttendancePage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="space-y-1">
+        <div className="space-y-1 pl-12 lg:pl-0">
           <h1 className="text-3xl font-bold glass-title">
             {NAVIGATION.MANAGE_ATTENDANCE}
           </h1>
