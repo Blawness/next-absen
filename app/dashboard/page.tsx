@@ -160,9 +160,10 @@ export default function DashboardPage() {
       }))
       setWeekStats(computeWeekStats(normalized))
 
-      // Last location is the most recent record (history is sorted desc).
-      if (history && history.length > 0) {
-        const lastRecord = history[0]
+      // Most recent record that has coordinates (history is sorted desc);
+      // records added by an admin have none and would leave the map blank.
+      const lastRecord = history.find(r => r.checkInLatitude || r.checkOutLatitude)
+      if (lastRecord) {
         setLastLocation({
           checkInAddress: lastRecord.checkInAddress,
           checkOutAddress: lastRecord.checkOutAddress,

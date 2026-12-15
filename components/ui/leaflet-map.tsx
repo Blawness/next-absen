@@ -47,6 +47,8 @@ export default function LeafletMap({
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '© OpenStreetMap contributors',
       maxZoom: 19,
+      // Production sends `Referrer-Policy: same-origin`; OSM serves "Access denied" tiles to requests without a Referer.
+      referrerPolicy: 'strict-origin-when-cross-origin',
     }).addTo(map)
 
     mapInstanceRef.current = map

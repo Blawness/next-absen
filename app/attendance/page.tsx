@@ -295,6 +295,20 @@ export default function AttendancePage() {
   const canCheckOut = todayAttendance?.checkInTime != null && todayAttendance?.checkOutTime == null
   const isCheckedOut = todayAttendance?.checkOutTime != null
 
+  // currentLocation only exists right after a check-in/out on this page, so
+  // fall back to today's saved record or the map disappears on reload.
+  const mapLocation = currentLocation ?? (
+    todayAttendance?.checkOutLatitude && todayAttendance.checkOutLongitude ? {
+      latitude: todayAttendance.checkOutLatitude,
+      longitude: todayAttendance.checkOutLongitude,
+      address: todayAttendance.checkOutAddress ?? undefined,
+    } : todayAttendance?.checkInLatitude && todayAttendance.checkInLongitude ? {
+      latitude: todayAttendance.checkInLatitude,
+      longitude: todayAttendance.checkInLongitude,
+      address: todayAttendance.checkInAddress ?? undefined,
+    } : null
+  )
+
   return (
     <div className="space-y-8">
       <div
@@ -445,7 +459,7 @@ export default function AttendancePage() {
       )}
 
       {/* Current Location Map */}
-      {currentLocation && (
+      {mapLocation && (
         <div
           className="animate-fade-up anim-delay-300"
         >
@@ -461,13 +475,13 @@ export default function AttendancePage() {
             </CardHeader>
             <CardContent>
               <Map
-                latitude={currentLocation.latitude}
-                longitude={currentLocation.longitude}
-                address={currentLocation.address}
+                latitude={mapLocation.latitude}
+                longitude={mapLocation.longitude}
+                address={mapLocation.address}
                 className="h-64 w-full"
               />
               <div className="mt-4 text-sm text-white/80">
-                <p>Alamat: {formatAddress(currentLocation.address) || `${currentLocation.latitude.toFixed(6)}, ${currentLocation.longitude.toFixed(6)}`}</p>
+                <p>Alamat: {formatAddress(mapLocation.address) || `${mapLocation.latitude.toFixed(6)}, ${mapLocation.longitude.toFixed(6)}`}</p>
               </div>
             </CardContent>
           </Card>
