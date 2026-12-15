@@ -81,7 +81,7 @@ export function getCurrentPosition(): Promise<LocationData> {
     const options: PositionOptions = {
       enableHighAccuracy: true,
       timeout: 10000, // 10 seconds
-      maximumAge: 300000, // 5 minutes
+      maximumAge: 30000, // reuse a fix only briefly; attendance must record where the user is now
     }
 
     navigator.geolocation.getCurrentPosition(
@@ -101,13 +101,13 @@ export function getCurrentPosition(): Promise<LocationData> {
       (error) => {
         switch (error.code) {
           case error.PERMISSION_DENIED:
-            reject(new Error('User denied the request for Geolocation'))
+            reject(new Error('Izin lokasi ditolak. Aktifkan izin lokasi untuk situs ini di pengaturan browser, lalu coba lagi.'))
             break
           case error.POSITION_UNAVAILABLE:
-            reject(new Error('Location information is unavailable'))
+            reject(new Error('Lokasi tidak tersedia. Pastikan GPS aktif, lalu coba lagi.'))
             break
           case error.TIMEOUT:
-            reject(new Error('The request to get user location timed out'))
+            reject(new Error('GPS terlalu lama merespons. Coba lagi di tempat yang lebih terbuka.'))
             break
           default:
             reject(new Error('An unknown error occurred'))

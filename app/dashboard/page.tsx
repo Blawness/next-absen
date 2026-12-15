@@ -12,7 +12,7 @@ import { DashboardSkeleton } from "@/components/ui/data-table/data-table-skeleto
 import { Clock, MapPin, Calendar, TrendingUp, Loader2, CheckCircle, RefreshCw, AlertTriangle } from "lucide-react"
 import { STATUS_LABELS, TIME_LABELS, MESSAGES, NAVIGATION } from "@/lib/constants"
 import { AttendanceStatus } from "@prisma/client"
-import { getCurrentPosition, calculateDistance } from "@/lib/location"
+import { getCurrentPosition } from "@/lib/location"
 import { computeWeekStats, type WeekStats } from "@/lib/week-stats"
 import { format } from "date-fns"
 import { id } from "date-fns/locale"
@@ -61,10 +61,6 @@ export default function DashboardPage() {
     latitude: number
     longitude: number
     address: string
-  } | null>(null)
-  const [gpsLocation, setGpsLocation] = useState<{
-    latitude: number
-    longitude: number
   } | null>(null)
   const [isReloadingLocation, setIsReloadingLocation] = useState(false)
   // Guards the auto-GPS-fetch so it doesn't fire more than once.
@@ -180,35 +176,31 @@ export default function DashboardPage() {
     }
   }
 
+  // Always reads the GPS again: check-in/out must record where the user is when
+  // they press the button, not where they were when the page was opened.
+  const refreshLocation = async () => {
+    const { latitude, longitude, accuracy } = await getCurrentPosition()
+    let address = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`
+    try {
+      const response = await fetch(`/api/geocode/reverse?lat=${latitude}&lng=${longitude}`)
+      if (response.ok) {
+        address = (await response.json()).address || address
+      }
+    } catch {
+      // Keep the coordinates as the address.
+    }
+
+    setCurrentLocation({ latitude, longitude, address })
+    return { latitude, longitude, accuracy, address }
+  }
+
   const handleReloadLocation = async () => {
     setIsReloadingLocation(true)
     try {
-      const position = await getCurrentPosition()
-      let address = ""
-      try {
-        const response = await fetch(`/api/geocode/reverse?lat=${position.latitude}&lng=${position.longitude}`)
-        if (response.ok) {
-          const addressData = await response.json()
-          address = addressData.address || `${position.latitude.toFixed(6)}, ${position.longitude.toFixed(6)}`
-        } else {
-          address = `${position.latitude.toFixed(6)}, ${position.longitude.toFixed(6)}`
-        }
-      } catch {
-        address = `${position.latitude.toFixed(6)}, ${position.longitude.toFixed(6)}`
-      }
-
-      setCurrentLocation({
-        latitude: position.latitude,
-        longitude: position.longitude,
-        address: address
-      })
-      setGpsLocation({
-        latitude: position.latitude,
-        longitude: position.longitude
-      })
+      await refreshLocation()
     } catch (error) {
       console.error('Error reloading location:', error)
-      setMessage({ type: 'error', text: 'Gagal memuat lokasi terkini' })
+      setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Gagal memuat lokasi terkini' })
     } finally {
       setIsReloadingLocation(false)
     }
@@ -225,100 +217,19 @@ export default function DashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, session?.user?.id])
 
-  const handleLocationChange = async (lat: number, lng: number) => {
-    if (!currentLocation || !gpsLocation) return
-
-    // Validate distance from GPS location (max 100m)
-    const distance = calculateDistance(
-      { latitude: lat, longitude: lng },
-      { latitude: gpsLocation.latitude, longitude: gpsLocation.longitude }
-    )
-
-    if (distance > 100) {
-      setMessage({ type: 'error', text: 'Lokasi tidak boleh lebih dari 100m dari titik GPS asli' })
-      // Snap marker back to GPS origin (BUG-FIX M2). Previously the marker
-      // stayed at the invalid position until the user reloaded location.
-      setCurrentLocation({
-        ...currentLocation,
-        latitude: gpsLocation.latitude,
-        longitude: gpsLocation.longitude,
-        address: currentLocation.address,
-      })
-      return
-    }
-
-    // Update coordinates immediately
-    setCurrentLocation({
-      ...currentLocation,
-      latitude: lat,
-      longitude: lng,
-    })
-
-    // Update address in background
-    try {
-      const response = await fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`)
-      if (response.ok) {
-        const addressData = await response.json()
-        setCurrentLocation(prev => prev ? {
-          ...prev,
-          address: addressData.address || `${lat.toFixed(6)}, ${lng.toFixed(6)}`
-        } : null)
-      }
-    } catch (error) {
-      console.error('Error reverse geocoding:', error)
-    }
-  }
-
   const handleCheckIn = async () => {
     setIsCheckingIn(true)
     setMessage(null)
 
     try {
-      let lat: number, lng: number, acc: number, addr: string
-
-      if (currentLocation) {
-        lat = currentLocation.latitude
-        lng = currentLocation.longitude
-        addr = currentLocation.address
-        // When user dragged the pin, surface the drag distance as the
-        // accuracy so the server knows this is a manually-corrected point.
-        // A user at the edge of the 100m radius could otherwise claim 10m.
-        acc = gpsLocation
-          ? Math.max(10, Math.round(calculateDistance(
-              { latitude: lat, longitude: lng },
-              { latitude: gpsLocation.latitude, longitude: gpsLocation.longitude }
-            )))
-          : 10
-      } else {
-        const position = await getCurrentPosition()
-        lat = position.latitude
-        lng = position.longitude
-        acc = position.accuracy
-
-        try {
-          const response = await fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`)
-          if (response.ok) {
-            const addressData = await response.json()
-            addr = addressData.address || `${lat.toFixed(6)}, ${lng.toFixed(6)}`
-          } else {
-            addr = `${lat.toFixed(6)}, ${lng.toFixed(6)}`
-          }
-        } catch {
-          addr = `${lat.toFixed(6)}, ${lng.toFixed(6)}`
-        }
-      }
+      const location = await refreshLocation()
 
       const checkInResponse = await fetch('/api/attendance/checkin', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          latitude: lat,
-          longitude: lng,
-          address: addr,
-          accuracy: acc,
-        }),
+        body: JSON.stringify(location),
       })
 
       const data = await checkInResponse.json()
@@ -342,48 +253,14 @@ export default function DashboardPage() {
     setMessage(null)
 
     try {
-      let lat: number, lng: number, acc: number, addr: string
-
-      if (currentLocation) {
-        lat = currentLocation.latitude
-        lng = currentLocation.longitude
-        addr = currentLocation.address
-        acc = gpsLocation
-          ? Math.max(10, Math.round(calculateDistance(
-              { latitude: lat, longitude: lng },
-              { latitude: gpsLocation.latitude, longitude: gpsLocation.longitude }
-            )))
-          : 10
-      } else {
-        const position = await getCurrentPosition()
-        lat = position.latitude
-        lng = position.longitude
-        acc = position.accuracy
-
-        try {
-          const response = await fetch(`/api/geocode/reverse?lat=${lat}&lng=${lng}`)
-          if (response.ok) {
-            const addressData = await response.json()
-            addr = addressData.address || `${lat.toFixed(6)}, ${lng.toFixed(6)}`
-          } else {
-            addr = `${lat.toFixed(6)}, ${lng.toFixed(6)}`
-          }
-        } catch {
-          addr = `${lat.toFixed(6)}, ${lng.toFixed(6)}`
-        }
-      }
+      const location = await refreshLocation()
 
       const checkOutResponse = await fetch('/api/attendance/checkout', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          latitude: lat,
-          longitude: lng,
-          address: addr,
-          accuracy: acc,
-        }),
+        body: JSON.stringify(location),
       })
 
       const data = await checkOutResponse.json()
@@ -606,7 +483,7 @@ export default function DashboardPage() {
                 </CardTitle>
                 <CardDescription className="text-white/70">
                   {currentLocation ?
-                    "Posisi Anda saat ini (Manual)" :
+                    "Posisi Anda saat ini" :
                     (lastLocation ?
                       "Lokasi check-in atau check-out terakhir Anda" :
                       "Belum ada data lokasi tersimpan")
@@ -634,14 +511,8 @@ export default function DashboardPage() {
                     longitude={currentLocation.longitude}
                     address={currentLocation.address}
                     className="aspect-video w-full rounded-lg"
-                    draggable={true}
-                    onLocationChange={handleLocationChange}
-                    radius={100}
-                    centerLatitude={gpsLocation?.latitude}
-                    centerLongitude={gpsLocation?.longitude}
                   />
                   <div className="text-sm text-white/80 space-y-1">
-                    <p>Geser pin untuk menyesuaikan lokasi (Radius 100m)</p>
                     <p>Lokasi: {formatAddress(currentLocation.address)}</p>
                   </div>
                 </div>

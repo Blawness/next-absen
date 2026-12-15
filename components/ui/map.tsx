@@ -17,23 +17,13 @@ interface MapProps {
   longitude: number
   address?: string
   className?: string
-  draggable?: boolean
-  onLocationChange?: (lat: number, lng: number) => void
-  radius?: number
-  centerLatitude?: number
-  centerLongitude?: number
 }
 
 export function Map({
   latitude,
   longitude,
   address,
-  className = "h-64 w-full",
-  draggable = false,
-  onLocationChange,
-  radius,
-  centerLatitude,
-  centerLongitude
+  className = "h-64 w-full"
 }: MapProps) {
   return (
     <div className={className}>
@@ -41,11 +31,6 @@ export function Map({
         latitude={latitude}
         longitude={longitude}
         address={address}
-        draggable={draggable}
-        onLocationChange={onLocationChange}
-        radius={radius}
-        centerLatitude={centerLatitude}
-        centerLongitude={centerLongitude}
       />
     </div>
   )
