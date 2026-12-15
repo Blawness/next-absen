@@ -15,6 +15,8 @@ export interface GeofenceCheckResult {
 }
 
 const DEFAULT_RADIUS_METERS = 100
+// Accuracy is reported by the client; uncapped, a vague fix (up to 5000m) would widen the fence by kilometres.
+const MAX_ACCURACY_TOLERANCE_METERS = 100
 
 function asNumber(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value
@@ -55,7 +57,8 @@ export async function getGeofenceConfig(): Promise<GeofenceConfig> {
  * Behaviour:
  *  - If no office is configured and `requireLocation` is false → `withinGeofence = null` (skipped)
  *  - If no office is configured and `requireLocation` is true → throws 500 (admin must configure)
- *  - If office is configured → returns whether the user is within `radius + accuracy` meters
+ *  - If office is configured → returns whether the user is within `radius + accuracy` meters,
+ *    with accuracy capped at MAX_ACCURACY_TOLERANCE_METERS
  */
 export async function validateGeofence(location: LocationData): Promise<GeofenceCheckResult> {
   const config = await getGeofenceConfig()
@@ -77,7 +80,7 @@ export async function validateGeofence(location: LocationData): Promise<Geofence
   // Effective radius: configured radius + GPS accuracy tolerance.
   // Without this, a user with 50m accuracy at the edge of the radius gets
   // a false positive just outside the fence.
-  const effectiveRadius = config.radius + Math.max(0, location.accuracy)
+  const effectiveRadius = config.radius + Math.min(Math.max(0, location.accuracy), MAX_ACCURACY_TOLERANCE_METERS)
   return {
     config,
     distance,

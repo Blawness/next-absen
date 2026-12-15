@@ -137,4 +137,25 @@ describe("validateGeofence", () => {
     expect(result.distance).toBeLessThan(100)
     expect(result.withinGeofence).toBe(true)
   })
+
+  it.each([
+    [0.0015, true], // ~167m: inside 100m radius + 100m capped tolerance
+    [0.0025, false], // ~278m: outside, however imprecise the GPS claims to be
+  ])("caps the GPS accuracy tolerance (offset %d)", async (offset, expected) => {
+    mockedFindFirst.mockResolvedValue({
+      location: {
+        officeLatitude: -6.2,
+        officeLongitude: 106.8,
+        geofenceRadius: 100,
+        requireLocation: true,
+      },
+    })
+    const result = await validateGeofence({
+      latitude: -6.2 - offset,
+      longitude: 106.8,
+      accuracy: 5000,
+      timestamp: new Date(),
+    })
+    expect(result.withinGeofence).toBe(expected)
+  })
 })
